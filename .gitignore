@@ -1,0 +1,15 @@
+*
+!/.gitignore
+!/README.md
+!/settings.example.json
+!/requirements.txt
+!/client.py
+!/controller.py
+!/messages.py
+!/monitor.py
+!/notify_guard.py
+!/test_monitor.py
+!/start-watch.cmd
+!/stop-watch.cmd
+!/reports/
+!/reports/index.html

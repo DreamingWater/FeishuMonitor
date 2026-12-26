@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>飞书群监测 · 群消息</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#183143;font:16px/1.7 "Microsoft YaHei",sans-serif}
+header{background:#102d39;color:white;padding:24px 0 18px}section,main{width:min(840px,93vw);margin:auto}
+h1{font-size:24px;margin:0}small,time,#info{font-size:13px;color:#607784}
+#state{color:#91e5ce;float:right;margin-top:9px}nav{display:flex;gap:8px;margin:18px 0;flex-wrap:wrap}
+button,input{border:1px solid #dae3e7;border-radius:9px;background:white;padding:10px 14px;font:inherit;font-size:14px;color:inherit}
+button,img{cursor:pointer}button.active{background:#086c61;color:white}input{flex:1;min-width:140px}
+article{padding:18px 22px;background:white;border:1px solid #e2e9ee;border-radius:14px;margin:12px 0}
+time{float:right}b{color:#07685e;font-size:14px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+img{display:block;max-width:100%;max-height:420px;margin-top:12px;border-radius:7px}
+mark{background:#ffedb9;color:#764600;border-radius:4px}dialog{background:#102d39;color:white;border:0;border-radius:12px;max-width:96vw}
+dialog::backdrop{background:#061620db}dialog img{max-height:80vh;margin:0 auto}dialog button{background:transparent;margin-bottom:8px}
+</style>
+<header><section><small id="state"></small><h1>飞书群监测</h1>飞书群消息 · 北京时间</section></header>
+<main><nav><button id="live" class="active">实时消息</button><button id="history">历史消息</button>
+<button id="pics">只看图片</button><input type="search" id="query" placeholder="搜索发言人、关键词或点位"></nav>
+<div id="info">读取本地记录中…</div><div id="feed"></div></main>
+<dialog id="zoom"><button onclick="this.parentNode.close()">关闭 ×</button><img alt="群内原图" onclick="this.parentNode.close()"></dialog>
+<script>
+const el=id=>document.getElementById(id),data={};
+let mode='live',images=false;
+function receive(key,value){
+ const changed=JSON.stringify(data[key]?.rows)!==JSON.stringify(value.rows);
+ data[key]=value;
+ if(key===mode&&changed)render();
+ statusLine();
+}
+function statusLine(){
+ const t=data.live?.updated;
+ el('state').textContent=t?((Date.now()-t<65000?'● 已更新 ':'更新延迟 ')+new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})):'等待实时数据';
+}
+function add(parent,tag,text){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+}
+function render(){
+ const feed=el('feed');feed.replaceChildren();
+ for(const k of ['live','history'])el(k).classList.toggle('active',mode===k);
+ const d=data[mode];
+ if(!d){el('info').textContent='尚未生成记录';return}
+ const q=el('query').value.trim();
+ const rows=d.rows.filter(r=>(!images||r.pics.length)&&(r.name+r.text+r.time).includes(q));
+ el('info').textContent=d.title+' · '+rows.length+' 条';
+ if(!rows.length)add(feed,'article','暂无匹配的消息');
+ for(const r of rows){
+  const a=add(feed,'article','');add(a,'time',r.time);add(a,'b',r.name);
+  if(r.text){
+   const p=add(a,'p','');
+   const words=(d.keywords||[]).map(w=>w.replace(/[.*+?^$()|[\]\\]/g,'\\$&'));
+   if(words.length)r.text.split(new RegExp('('+words.join('|')+')','g')).forEach((s,i)=>i%2?add(p,'mark',s):p.append(s));
+   else p.textContent=r.text;
+  }
+  for(const src of r.pics){
+   if(!src){add(a,'small','图片下载失败');continue}
+   const img=add(a,'img','');img.loading='lazy';img.src=src;img.alt='点击查看原图';
+   img.onclick=()=>{el('zoom').querySelector('img').src=src;el('zoom').showModal()};
+  }
+ }
+}
+for(const k of ['live','history'])el(k).onclick=()=>{mode=k;render()};
+el('pics').onclick=()=>{images=el('pics').classList.toggle('active');render()};
+el('query').oninput=render;
+function refresh(){
+ statusLine();
+ for(const k of ['live','history']){
+  const s=document.createElement('script');s.src=k+'.js?t='+Date.now();s.onload=s.onerror=()=>s.remove();document.head.append(s);
+ }
+}
+refresh();setInterval(refresh,5000);
+</script></html>
